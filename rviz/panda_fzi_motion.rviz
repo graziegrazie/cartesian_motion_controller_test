@@ -1,0 +1,72 @@
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+  - Class: rviz/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz/Grid
+      Name: Grid
+      Enabled: true
+      Cell Size: 1
+      Plane: XY
+      Plane Cell Count: 10
+      Color: 160; 160; 164
+      Alpha: 0.5
+    - Class: rviz/RobotModel
+      Name: Panda
+      Enabled: true
+      Robot Description: robot_description
+      TF Prefix: ""
+      Visual Enabled: true
+      Collision Enabled: false
+      Alpha: 1
+    - Class: rviz/TF
+      Name: TF
+      Enabled: true
+      Show Axes: true
+      Show Arrows: false
+      Show Names: false
+      Marker Scale: 0.15
+    - Class: rviz/Pose
+      Name: Target pose
+      Enabled: true
+      Topic: /my_cartesian_motion_controller/target_frame
+      Shape: Axes
+      Axes Length: 0.12
+      Axes Radius: 0.009
+    - Class: rviz/InteractiveMarkers
+      Name: FZI motion handle
+      Enabled: true
+      Update Topic: /my_motion_control_handle/update
+      Show Axes: true
+      Show Descriptions: false
+      Show Visual Aids: false
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: panda_link0
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz/Interact
+      Hide Inactive Objects: true
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+    - Class: rviz/FocusCamera
+  Value: true
+  Views:
+    Current:
+      Class: rviz/Orbit
+      Distance: 2.0
+      Pitch: 0.42
+      Yaw: 0.8
+      Focal Point:
+        X: 0.3
+        Y: 0.0
+        Z: 0.3
+      Target Frame: panda_link0
+Window Geometry:
+  Height: 850
+  Width: 1280

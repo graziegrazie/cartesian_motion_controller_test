@@ -1,0 +1,41 @@
+# Franka Panda single arm (franka_ros 0.8.x, ROS Noetic, FZI ros1).
+# These are ROS parameters for unmodified FZI plugins; no custom controller code.
+my_cartesian_motion_controller:
+  type: "position_controllers/CartesianMotionController"
+  robot_base_link: "panda_link0"
+  end_effector_link: "panda_link8"
+  target_frame_topic: "target_frame"
+  joints:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
+  # Cautious initial response. These are NOT safety limits or a validated
+  # real-robot tuning. Verify speeds, joint limits and reflex behavior first.
+  solver:
+    error_scale: 0.1
+    iterations: 1
+  pd_gains:
+    trans_x: {p: 1.0}
+    trans_y: {p: 1.0}
+    trans_z: {p: 1.0}
+    rot_x: {p: 0.5}
+    rot_y: {p: 0.5}
+    rot_z: {p: 0.5}
+
+my_motion_control_handle:
+  type: "cartesian_controllers/MotionControlHandle"
+  robot_base_link: "panda_link0"
+  end_effector_link: "panda_link8"
+  target_frame_topic: "/my_cartesian_motion_controller/target_frame"
+  joints:
+    - panda_joint1
+    - panda_joint2
+    - panda_joint3
+    - panda_joint4
+    - panda_joint5
+    - panda_joint6
+    - panda_joint7
