@@ -1,10 +1,12 @@
 <launch>
   <!-- Add-on for existing panda_fzi_motion bringup; no duplicate hardware node. -->
   <arg name="config" default="$(find panda_fzi_motion)/config/fzi_csv_trajectory.yaml"/>
-  <!-- initial: only FJT; csv: preview or playback. Empty CSV paths fail validation in csv mode. -->
+  <!-- initial: only FJT; csv: preview or playback. Default CSV is packaged locally. -->
   <arg name="mode" default="csv"/>
-  <arg name="csv_path" default=""/>
+  <arg name="csv_path" default="$(find panda_fzi_motion)/config/optimized_trajectory.csv"/>
+  <!-- Explicit expanded optimizer URDF takes priority. Auto Xacro is preview-only. -->
   <arg name="source_urdf" default=""/>
+  <arg name="dual_xacro" default="$(find panda_dual_arm)/urdf/robots/dual_panda_stiffness.urdf.xacro"/>
   <!-- Default joint_pose is in config. Optional legacy YAML override. -->
   <arg name="start_pose_file" default=""/>
   <arg name="max_dq" default="0.05"/>
@@ -27,6 +29,12 @@
     <param name="mode" value="$(arg mode)" type="str"/>
     <param name="csv_path" value="$(arg csv_path)" type="str"/>
     <param name="source_urdf" value="$(arg source_urdf)" type="str"/>
+    <!-- Match panda_fzi_motion.launch; use a private parameter, not /robot_description. -->
+    <param if="$(eval arg('mode') == 'csv' and not arg('execute') and arg('source_urdf') == '')"
+           name="source_urdf_xml" type="str"
+           command="$(find xacro)/xacro '$(arg dual_xacro)' arm_id_1:=panda_1 arm_id_2:=panda_2 gazebo:=false"/>
+    <param unless="$(eval arg('mode') == 'csv' and not arg('execute') and arg('source_urdf') == '')"
+           name="source_urdf_xml" type="str" value=""/>
     <param name="execute" value="$(arg execute)" type="bool"/>
     <param name="confirm_workspace" value="$(arg confirm_workspace)" type="bool"/>
     <param name="confirm_frames" value="$(arg confirm_frames)" type="bool"/>

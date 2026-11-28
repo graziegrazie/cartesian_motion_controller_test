@@ -1,0 +1,27 @@
+<launch>
+  <!-- Separate simulation entrypoint, never use for physical robot. -->
+  <arg name="csv_path" default="$(find panda_fzi_motion)/config/optimized_trajectory.csv"/>
+  <arg name="source_urdf"/>
+  <arg name="world_z_offset" default="0.05"/>
+  <arg name="approach_output" default="$(env HOME)/.ros/fzi_gazebo/approach_waypoints.csv"/>
+  <arg name="execute" default="false"/>
+  <arg name="enforce_motion_thresholds" default="true"/>
+  <node pkg="panda_fzi_motion" type="fzi_gazebo_replay.py" name="fzi_gazebo_replay" output="screen">
+    <rosparam command="load" file="$(find panda_fzi_motion)/config/fzi_csv_trajectory.yaml"/>
+    <param name="mode" value="csv"/>
+    <param name="csv_path" type="str" value="$(arg csv_path)"/>
+    <param name="source_urdf" type="str" value="$(arg source_urdf)"/>
+    <param name="world_z_offset" type="double" value="$(arg world_z_offset)"/>
+    <param name="approach_output" type="str" value="$(arg approach_output)"/>
+    <param name="execute" type="bool" value="$(arg execute)"/>
+    <param name="enforce_motion_thresholds" type="bool" value="$(arg enforce_motion_thresholds)"/>
+    <param name="move_to_initial" value="false"/>
+    <param name="max_dq" value="0.05"/>
+    <param name="controller_manager" value="/controller_manager"/>
+    <param name="controller_namespace" value="/"/>
+    <param name="robot_description_param" value="/robot_description"/>
+    <param name="target_topic" value="/my_cartesian_motion_controller/target_frame"/>
+    <remap from="~joint_states" to="/franka_state_controller/joint_states"/>
+    <remap from="~follow_joint_trajectory" to="/position_joint_trajectory_controller/follow_joint_trajectory"/>
+  </node>
+</launch>

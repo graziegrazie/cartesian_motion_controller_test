@@ -1,6 +1,12 @@
 <?xml version="1.0"?>
 <launch>
-  <!-- One real Panda; dual-arm RViz is display-only. No Gazebo. -->
+  <!-- Real bringup or isolated, display-only CSV visualization. No Gazebo. -->
+  <arg name="load_motion_handle" default="false"/>
+  <arg name="display_only" default="false"/>
+  <arg name="show_csv_path" default="true"/>
+  <arg name="csv_path" default="$(find panda_fzi_motion)/config/optimized_trajectory.csv"/>
+  <arg name="world_z_offset" default="0.05"/>
+  <arg name="display_pose_config" default="$(find panda_fzi_motion)/config/fzi_csv_trajectory.yaml"/>
   <arg name="robot_ip" default="172.16.0.2"/>
   <arg name="load_gripper" default="false"/>
   <arg name="bringup_franka" default="true"/>
@@ -14,35 +20,36 @@
   <!-- Do not inherit Gazebo's simulated clock when testing real hardware. -->
   <param name="/use_sim_time" value="false"/>
 
-  <!-- Creates robot_description, TF, franka_control/FrankaHW, and the
-       franka_state_controller using the existing panda_dual_arm bringup. -->
-  <include if="$(arg bringup_franka)"
-           file="$(find panda_dual_arm)/launch/franka_control.launch">
-    <arg name="robot_ip" value="$(arg robot_ip)"/>
-    <arg name="arm_id" value="panda"/>
-    <arg name="load_gripper" value="$(arg load_gripper)"/>
-  </include>
+  <group unless="$(arg display_only)">
+    <!-- Creates robot_description, TF, franka_control/FrankaHW, and the
+         franka_state_controller using the existing panda_dual_arm bringup. -->
+    <include if="$(arg bringup_franka)"
+             file="$(find panda_dual_arm)/launch/franka_control.launch">
+      <arg name="robot_ip" value="$(arg robot_ip)"/>
+      <arg name="load_gripper" value="$(arg load_gripper)"/>
+    </include>
 
-  <!-- Reuse FZI's original plugin classes, no custom controllers. -->
-  <rosparam command="load"
-            file="$(find panda_fzi_motion)/config/panda_cartesian_motion.yaml"/>
+    <!-- Reuse FZI's original plugin classes, no custom controllers. -->
+    <rosparam command="load"
+              file="$(find panda_fzi_motion)/config/panda_cartesian_motion.yaml"/>
 
-  <!-- Both controllers are LOADED but STOPPED. No motion on launch. -->
-  <node name="panda_fzi_controller_spawner"
-        pkg="controller_manager" type="spawner"
-        args="--stopped my_cartesian_motion_controller my_motion_control_handle"
-        output="screen"/>
+    <!-- Both controllers are LOADED but STOPPED. No motion on launch. -->
+    <node name="panda_fzi_controller_spawner"
+          pkg="controller_manager" type="spawner"
+          args="--stopped my_cartesian_motion_controller"
+          output="screen"/>
 
-  <!-- franka_control supplies the standard position_joint_trajectory_controller
-       parameters via its default_controllers.yaml. Keep the spawner in this
-       persistent bringup, NOT in the short-lived trajectory launch. -->
-  <node if="$(arg load_joint_controller)" name="panda_fzi_joint_spawner"
-        pkg="controller_manager" type="spawner"
-        args="--stopped position_joint_trajectory_controller"
-        output="screen"/>
+    <!-- franka_control supplies the standard position_joint_trajectory_controller
+         parameters via its default_controllers.yaml. Keep the spawner in this
+         persistent bringup, NOT in the short-lived trajectory launch. -->
+    <node if="$(arg load_joint_controller)" name="panda_fzi_joint_spawner"
+          pkg="controller_manager" type="spawner"
+          args="--stopped position_joint_trajectory_controller"
+          output="screen"/>
+  </group>
 
   <group if="$(arg rviz)">
-    <group if="$(arg dual_display)" ns="dual_display">
+    <group if="$(eval arg('dual_display') or arg('display_only'))" ns="dual_display">
       <param name="robot_description" command="$(find xacro)/xacro '$(arg dual_xacro)' arm_id_1:=panda_1 arm_id_2:=panda_2 gazebo:=false"/>
       <node pkg="panda_fzi_motion" type="dual_display_joint_state_bridge.py" name="joint_state_bridge" output="screen">
         <rosparam>
@@ -52,6 +59,11 @@
           real_base_frame: panda_link0
           visual_base_frame: panda_1_link0
         </rosparam>
+        <param name="display_only" value="$(arg display_only)" type="bool"/>
+        <param name="show_csv_path" value="$(arg show_csv_path)" type="bool"/>
+        <param name="csv_path" value="$(arg csv_path)" type="str"/>
+        <param name="world_z_offset" value="$(arg world_z_offset)" type="double"/>
+        <rosparam if="$(arg display_only)" command="load" file="$(arg display_pose_config)" ns="preview_pose"/>
         <remap from="~real_joint_states" to="$(arg joint_states)"/>
         <remap from="~real_target" to="/my_cartesian_motion_controller/target_frame"/>
       </node>
@@ -67,7 +79,7 @@
     </group>
   </group>
 
-  <node if="$(eval arg('rviz') and not arg('dual_display'))" name="panda_fzi_rviz"
+  <node if="$(eval arg('rviz') and not arg('dual_display') and not arg('display_only'))" name="panda_fzi_rviz"
         pkg="rviz" type="rviz"
         args="-d $(find panda_fzi_motion)/rviz/panda_fzi_motion.rviz"
         output="screen"/>

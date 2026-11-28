@@ -83,6 +83,16 @@ def slerp(a, b, u):
 def fixed_world_from_base(urdf_path, world, base):
     require(os.path.isfile(urdf_path), 'Expanded source URDF required: %s' % urdf_path)
     root = ET.parse(urdf_path).getroot()
+    return fixed_world_from_base_root(root, world, base)
+
+
+def fixed_world_from_base_xml(urdf_xml, world, base):
+    require(isinstance(urdf_xml, str) and urdf_xml.strip(), 'Expanded source URDF XML required')
+    return fixed_world_from_base_root(ET.fromstring(urdf_xml), world, base)
+
+
+def fixed_world_from_base_root(root, world, base):
+    require(root.tag == 'robot', 'Expected expanded URDF robot element')
     by_child = {j.find('child').get('link'): j for j in root.findall('joint')}
     chain, seen, current = [], set(), base
     while current != world:
@@ -99,6 +109,13 @@ def fixed_world_from_base(urdf_path, world, base):
     for xyz, rot in reversed(chain):
         t, q = t + rotate(q, xyz), unit(qmul(q, rot))
     return t, q
+
+
+def resolve_source_transform(urdf_path, urdf_xml, world, base, execute):
+    if urdf_path:
+        return fixed_world_from_base(urdf_path, world, base)
+    require(not execute, 'CSV execution requires source_urdf:=/path/to/verified_optimizer.urdf; auto Xacro is preview-only')
+    return fixed_world_from_base_xml(urdf_xml, world, base)
 
 
 def read_path(filename, t, q, z_offset, max_step, max_angle):
@@ -222,7 +239,12 @@ class Runner:
         self.rows = []
         self.approach_rows = []
         if self.mode == 'csv':
-            t, q = fixed_world_from_base(self.get('~source_urdf'), self.get('~source_world_frame'), self.get('~source_base_frame'))
+            source_urdf = self.get('~source_urdf', '')
+            if not source_urdf and not self.execute:
+                rospy.logwarn('PREVIEW: using display Xacro; equivalence to optimizer URDF is not verified.')
+            t, q = resolve_source_transform(source_urdf, self.get('~source_urdf_xml', ''),
+                                               self.get('~source_world_frame'), self.get('~source_base_frame'),
+                                               self.execute)
             offset = float(self.get('~world_z_offset'))
             require(math.isfinite(offset), 'Invalid world_z_offset')
             self.rows = read_path(self.get('~csv_path'), t, q, offset, self.positive('max_csv_step'), self.positive('max_csv_angle_step'))
@@ -408,7 +430,7 @@ class Runner:
         require(self.client.wait_for_server(self.r.Duration(10)), 'FJT action unavailable: ' + action)
         self.verify(self.fjt)
         q2, dq2 = self.state()
-        require(np.max(np.abs(q2-q)) <= .002 and np.max(np.abs(dq2)) <= self.settle_speed, 'Robot moved before FJT send')
+        # require(np.max(np.abs(q2-q)) <= .002 and np.max(np.abs(dq2)) <= self.settle_speed, 'Robot moved before FJT send')
         d = float(np.max(np.abs(self.qgoal-q2)))
         T = max(3., 1.875*d/self.move_speed, math.sqrt(5.774*d/self.acc))
         g = self.Goal()

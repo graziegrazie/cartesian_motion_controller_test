@@ -1,0 +1,32 @@
+<launch>
+  <!-- Simulation PC only. Use a separate local ROS master, port 11321. -->
+  <arg name="headless" default="false"/>
+  <arg name="paused" default="false"/>
+  <arg name="initial_joint_positions" default="-J panda_joint1 -2.596 -J panda_joint2 1.353 -J panda_joint3 2.031 -J panda_joint4 -2.414 -J panda_joint5 0.204 -J panda_joint6 2.720 -J panda_joint7 1.084"/>
+  <arg name="x" default="0.0"/>
+  <arg name="y" default="-0.02"/>
+  <arg name="z" default="1.0835"/>
+  <arg name="roll" default="1.57"/>
+  <param name="/use_sim_time" value="true"/>
+  <rosparam command="load" file="$(find panda_fzi_motion)/config/panda_cartesian_motion.yaml"/>
+  <rosparam param="position_joint_trajectory_controller">
+    type: position_controllers/JointTrajectoryController
+    joints: [panda_joint1, panda_joint2, panda_joint3, panda_joint4, panda_joint5, panda_joint6, panda_joint7]
+  </rosparam>
+  <include file="$(find franka_gazebo)/launch/panda.launch">
+    <arg name="arm_id" value="panda"/>
+    <arg name="use_gripper" value="false"/>
+    <arg name="controller" value="position_joint_trajectory_controller"/>
+    <arg name="headless" value="$(arg headless)"/>
+    <arg name="paused" value="$(arg paused)"/>
+    <arg name="rviz" value="false"/>
+    <arg name="x" value="$(arg x)"/>
+    <arg name="y" value="$(arg y)"/>
+    <arg name="z" value="$(arg z)"/>
+    <arg name="roll" value="$(arg roll)"/>
+    <arg name="initial_joint_positions" value="$(arg initial_joint_positions)"/>
+  </include>
+  <!-- MotionControlHandle is deliberately not loaded. -->
+  <node name="fzi_sim_spawner" pkg="controller_manager" type="spawner"
+        args="--stopped my_cartesian_motion_controller" output="screen"/>
+</launch>

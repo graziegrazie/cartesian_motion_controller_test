@@ -1,0 +1,11 @@
+<launch>
+  <!-- Gazebo only. No physical bringup. Preview by default. -->
+  <arg name="csv_path" default="$(find panda_fzi_motion)/config/approach_waypoints_10pt.csv"/>
+  <arg name="interval_s" default="3.0"/>
+  <arg name="execute" default="false"/>
+  <node pkg="panda_fzi_motion" type="fzi_gazebo_approach_10pt.py" name="fzi_gazebo_approach_10pt" output="screen">
+    <param name="csv_path" type="str" value="$(arg csv_path)"/>
+    <param name="interval_s" type="double" value="$(arg interval_s)"/>
+    <param name="execute" type="bool" value="$(arg execute)"/>
+  </node>
+</launch>

@@ -74,6 +74,24 @@ class TestOffline(unittest.TestCase):
     def test_nonfixed(self):
         self.urdf.write_text(self.urdf.read_text().replace('type="fixed"','type="revolute"'))
         with self.assertRaises(m.GuardError): m.fixed_world_from_base(str(self.urdf),'world','panda_1_link0')
+    def test_xml_source_matches_file(self):
+        t,q=m.resolve_source_transform('',self.urdf.read_text(),'world','panda_1_link0',False)
+        np.testing.assert_allclose(t,self.t)
+        np.testing.assert_allclose(q,self.q)
+    def test_file_source_takes_priority(self):
+        t,q=m.resolve_source_transform(str(self.urdf),'invalid','world','panda_1_link0',True)
+        np.testing.assert_allclose(t,self.t)
+        np.testing.assert_allclose(q,self.q)
+    def test_auto_source_refused_for_execution(self):
+        with self.assertRaises(m.GuardError):
+            m.resolve_source_transform('',self.urdf.read_text(),'world','panda_1_link0',True)
+    def test_missing_or_wrong_source(self):
+        with self.assertRaises(m.GuardError):
+            m.resolve_source_transform('','','world','panda_1_link0',False)
+        with self.assertRaises(m.GuardError):
+            m.resolve_source_transform('',self.urdf.read_text(),'world','missing',False)
+        with self.assertRaises(m.GuardError):
+            m.resolve_source_transform(str(self.root/'missing.urdf'),self.urdf.read_text(),'world','panda_1_link0',False)
     def test_preview(self):
         rows=self.load();p=self.root/'preview.csv';m.write_preview(str(p),rows)
         with p.open() as f: self.assertEqual(len(list(csv.DictReader(f))),2)
@@ -162,6 +180,40 @@ class TestBridge(unittest.TestCase):
     def test_invalid_value(self):
         with self.assertRaises(ValueError):
             bridge.merge_positions(bridge.display_positions(model(), [0]*7), ['panda_joint%d'%i for i in range(1, 8)], [float('nan')]*7)
+
+
+class TestPathDisplay(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'path.csv'
+
+    def write(self, data):
+        self.path.write_text(data)
+
+    def test_world_offset_and_order(self):
+        self.write('index,x,y,z\n0,.25,-.46,.75\n2,.5,-.46,.75\n')
+        np.testing.assert_allclose(bridge.read_world_path(str(self.path), .05), [[.25,-.46,.8],[.5,-.46,.8]])
+        np.testing.assert_allclose(bridge.read_world_path(str(self.path), 0), [[.25,-.46,.75],[.5,-.46,.75]])
+
+    def test_bad_csv(self):
+        for data in ['index,x,y\n0,1,2\n', 'index,x,y,z\n0,1,2,3\n',
+                     'index,x,y,z\n0,1,2,3\n0,2,3,4\n',
+                     'index,x,y,z\n0,1,2,3\n1,nan,3,4\n']:
+            self.write(data)
+            with self.assertRaises(ValueError): bridge.read_world_path(str(self.path), 0)
+
+    def test_nonfinite_offset(self):
+        with self.assertRaises(ValueError): bridge.read_world_path(str(self.path), float('inf'))
+
+    def test_static_pose(self):
+        defaults = bridge.display_positions(model(), [.5]*7)
+        pose = {'panda_joint%d'%i: .1*i for i in range(1,8)}
+        result = bridge.static_preview_positions(defaults, pose, 'panda')
+        self.assertAlmostEqual(result['panda_1_joint7'], .7)
+        self.assertEqual(result['panda_2_joint7'], .5)
+        self.assertEqual(defaults['panda_1_joint7'], 0.)
+        with self.assertRaises(ValueError): bridge.static_preview_positions(defaults, {}, 'panda')
 
 
 if __name__ == "__main__":

@@ -1,8 +1,17 @@
 # cartesian_motion_controller_test（ROSパッケージ名: panda_fzi_motion）
 
-添付の `cartesian_motion_controller_test.zip` をベースに、CSV軌道再生用アドオン v2 の機能を統合した完全な catkin パッケージ。ROS1 Noetic / Franka Panda / FZI ROS1 / franka_ros 0.8.x を想定。フォルダ名と ROS パッケージ名は元のまま。`roslaunch` には `panda_fzi_motion` を指定する。旧アドオンを別パッケージとして配置する必要はない。既存の `panda_cartesian_motion.yaml`、単腕・双腕のRViz、実機制御と表示ブリッジのPythonを維持し、設定・launch・テストを整理した。FZI本体・franka_ros・実際の最適化CSV/URDFは含まない。
+添付の `cartesian_motion_controller_test.zip` をベースに、CSV軌道再生用アドオン v2 の機能を統合した完全な catkin パッケージ。ROS1 Noetic / Franka Panda / FZI ROS1 / franka_ros 0.8.x を想定。フォルダ名と ROS パッケージ名は元のまま。`roslaunch` には `panda_fzi_motion` を指定する。旧アドオンを別パッケージとして配置する必要はない。既存の `panda_cartesian_motion.yaml`、単腕・双腕のRViz、実機制御と表示ブリッジのPythonを維持し、設定・launch・テストを整理した。FZI本体・franka_ros・最適化URDFは別途必要。既存の config/optimized_trajectory.csv を保持すること。
 
 **実機安全上の前提:** 本コードは衝突回避・力制御・安全認証された停止機構を持たない。Franka の許可する設置姿勢、ペイロード、エンドエフェクタ、ケーブル、周囲のクリアランスを確認し、まず同一モデルのシミュレーションで実行すること。既知の横向き設置がメーカーの許容範囲外の場合、実機で実行しない。物理的停止手段を準備し、人を作業域から離す。実機の制御・追従・停止は未試験。
+
+**今回の更新適用:** 前回の `csv_preview_update.zip` を適用済みの現行13ファイル構成に、`rviz_csv_update.zip` をパッケージルートで上書き展開する。CSV、制御Python、再生launch、既存ゲインは変更しない。ローカル変更は先にバックアップし、Git差分を確認する。
+
+```bash
+cd ~/watanabe_ws/src/cartesian_motion_controller_test
+unzip -o ~/Downloads/rviz_csv_update.zip -d .
+chmod +x scripts/dual_display_joint_state_bridge.py
+python3 tests/test_offline.py
+```
 
 ## 1. ファイル構成
 
@@ -33,7 +42,7 @@ cartesian_motion_controller_test/
 - `fzi_csv_trajectory.yaml`: 操作ノードのprivate parameter。初期姿勢 `joint_pose`、関節限界・再生速度・監視値等を一元管理。外部の `joint_pose` YAMLで上書きする場合は `start_pose_file:=/path/to/pose.yaml` を指定。
 - `scripts/`: 実機へ指令を出す操作ノードと、表示用topicしかpublishしない読み取り専用ブリッジは別プロセスとして維持。
 - `rviz/`: 双腕表示専用と単腕Interactive Marker操作用の設定を維持。
-- `tests/test_offline.py`: 以前の2つのテストファイルを統合。全20件を維持。
+- `tests/test_offline.py`: 以前の2つのテストファイルを統合。既存テストにURDFプレビューとCSV表示のテストを追加。
 - 旧 `archive/` の2設定は未使用のため配布対象外。元の `cartesian_motion_controller_test_dual.zip` に原本を残す。出典は本README末尾に統合。
 
 ## 2. 配置とビルド
@@ -130,7 +139,30 @@ rostopic echo -n 1 /dual_display/joint_states
 rosparam get /my_cartesian_motion_controller/robot_base_link
 ```
 
-CSV実行時の `source_urdf` は従来通り最適化時に使用したURDFであり、表示用xacroに置き換えない。今回の表示変更は物理的な設置条件・衝突・座標整合性を保証しない。メーカーが許容する設置条件で検証すること。現地の `panda_dual_arm` 本体は未添付のため、include引数、FJT設定、xacro展開、ROS上の表示は未検証。
+CSV実行時の `source_urdf` は従来通り最適化時に使用したURDFであり、表示用xacroに置き換えない。今回の表示変更は物理的な設置条件・衝突・座標整合性を保証しない。メーカーが許容する設置条件で検証すること。現地の `panda_dual_arm` 本体は未添付のため、FJT設定および今回のMarker表示は未検証。ユーザーのログでXacro展開と数値プレビューは正常終了済み。
+
+### 3.2 CSV軌道をRVizで表示（実機なし）
+
+既存の実機bringupや同名のRViz/bridgeを停止した、専用のROS masterで確認する。
+
+```bash
+roslaunch panda_fzi_motion panda_fzi_motion.launch display_only:=true
+```
+
+`display_only:=true` は Franka接続、FZI/FJT spawner、制御パラメータのロードをスキップする。Panda 1は `fzi_csv_trajectory.yaml` の `joint_pose`、Panda 2は従来の固定姿勢で表示する。表示専用 `/dual_display/joint_states` と隔離TFのみを使用し、実測関節値ではない。FJT、実機指令、Gazeboによる物理演算は行わない。`/use_sim_time` は false に設定するため、Gazeboと同じmasterでは起動しない。
+
+`/dual_display/optimized_trajectory`（visualization_msgs/MarkerArray、latched）をRVizが自動購読。水色の軌道線、黄色の全CSV点、緑のSTART、赤のEND、点数とオフセットを表示する。CSVは `config/optimized_trajectory.csv` が既定。元CSVのworld座標にZオフセットのみ加算し、ベースへの変換を二重に行わない。再生launchと同じ既定値 +0.05 m（現在の軌道ではZ=0.80m）。元の軌道（Z=0.75m）を見る場合:
+
+```bash
+roslaunch panda_fzi_motion panda_fzi_motion.launch display_only:=true world_z_offset:=0.0
+```
+
+別CSVは `csv_path:=/absolute/path/to/optimized_trajectory.csv`、非表示は `show_csv_path:=false`。通常の双腕表示でも同じ軌道を表示する。再生launch側でオフセット・CSVを変更する場合は表示側にも同じ値を指定する。CSV変更後は表示launchを再起動する。表示用worldと最適化用worldが一致することが前提で、IKや衝突判定、実機追従の確認にはならない。
+
+```bash
+rostopic info /dual_display/optimized_trajectory
+rostopic echo -n 1 /dual_display/optimized_trajectory
+```
 
 ## 4. 初期姿勢のみ動かす場合
 
@@ -175,6 +207,14 @@ roslaunch panda_fzi_motion run_csv_trajectory.launch mode:=initial \
 FollowJointTrajectory に開始・終端の速度と加速度が0の2点を送る。標準の quintic 補間を想定し、最大目標関節速度0.05 rad/s と加速度0.10 rad/s²から動作時間を計算。近接限界から退避する初期移動については、物理限界内かつ開始時の余裕より悪化しないことを監視する（2 mradの計測許容、物理限界チェックは別）。目標到達と速度の収束を0.5秒連続で確認して終了。**FJTはstop/unloadしない。**
 
 ## 5. CSV軌道のプレビュー（必ず先に実施）
+
+前回の `csv_preview_update.zip` を適用済みなら、以下だけで数値プレビュー可能（実機・RViz不要）。
+
+```bash
+roslaunch panda_fzi_motion run_csv_trajectory.launch preview_output:=/tmp/fzi_base_preview.csv
+```
+
+自動展開した表示用Xacroは数値プレビュー専用。実行時は検証済みの最適化URDFを明示指定する。以下は明示指定の例。
 
 ```bash
 # 実ファイルの絶対パスに変更
@@ -283,7 +323,7 @@ python3 tests/test_offline.py
 python3 -m py_compile scripts/*.py
 ```
 
-整理版ではPython構文、launch XML、YAML、20件のオフラインテスト（joint_pose辞書の順序・欠落・非有限値の確認、仮想CSVでの座標変換、Zオフセット、quaternion符号、時間則、異常値拒否、preview、FJT開始のモックテスト5件、双腕表示4件）を確認した。ROS Noetic上のcatkinビルド、サービス・Action通信、実機、実際の最適化CSV/URDFとの組み合わせは未検証。元のCSVが別形式なら明示的な列変換が必要。
+整理版ではPython構文、launch XML、YAML、20件のオフラインテスト（joint_pose辞書の順序・欠落・非有限値の確認、仮想CSVでの座標変換、Zオフセット、quaternion符号、時間則、異常値拒否、preview、FJT開始のモックテスト5件、双腕表示4件）を確認した。ROS Noetic上のcatkinビルド、サービス・Action通信、実機、実際の最適化CSV/URDFとの組み合わせは未検証。元のCSVが別形式なら明示的な列変換が必要。今回の更新では既存24件と表示用4件の計28件が合格。添付済みCSVの46点を読み込み、Z=0.75/0.80mの表示座標も確認した。ROS/RVizでのMarker描画と実機は未検証。
 
 - FZIは目標Poseを受け取って独自に関節指令を計算するため、最適化CSVの q_1..q_7、可操作度、condition6 の再現を保証しない。実際の関節余裕、特異点、追従、力を別途評価する。
 - 接触面に対する力制御なし。面への押付け実験には別途接触力監視・適切な制御器と安全な設置が必要。

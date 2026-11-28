@@ -1,0 +1,28 @@
+<launch>
+  <!-- Only for the isolated Gazebo master. No real hardware or CSV player. -->
+  <arg name="headless" default="false"/>
+  <arg name="x" default="0.0"/>
+  <arg name="y" default="-0.02"/>
+  <arg name="z" default="1.0835"/>
+  <arg name="roll" default="1.57"/>
+  <arg name="initial_joint_positions" default="-J panda_joint1 -2.596 -J panda_joint2 1.353 -J panda_joint3 2.031 -J panda_joint4 -2.414 -J panda_joint5 0.204 -J panda_joint6 2.720 -J panda_joint7 1.084"/>
+  <!-- Reject other masters at launch parsing: invalid bool intentionally on mismatch. -->
+  <arg name="isolated_master" value="$(eval 'true' if optenv('ROS_MASTER_URI', '') == 'http://127.0.0.1:11321' else 'INVALID_GAZEBO_MASTER')"/>
+  <group if="$(arg isolated_master)">
+    <include file="$(find panda_fzi_motion)/launch/panda_fzi_gazebo.launch">
+      <arg name="headless" value="$(arg headless)"/>
+      <arg name="paused" value="false"/>
+      <arg name="x" value="$(arg x)"/>
+      <arg name="y" value="$(arg y)"/>
+      <arg name="z" value="$(arg z)"/>
+      <arg name="roll" value="$(arg roll)"/>
+      <arg name="initial_joint_positions" value="$(arg initial_joint_positions)"/>
+    </include>
+    <!-- Existing Gazebo launch loads the FZI motion controller stopped. -->
+    <!-- Existing YAML also defines the FZI handle; load it, but do not start it. -->
+    <node name="fzi_sim_handle_spawner" pkg="controller_manager" type="spawner"
+          args="--stopped my_motion_control_handle" output="screen"/>
+    <node name="fzi_sim_rviz" pkg="rviz" type="rviz"
+          args="-d $(find panda_fzi_motion)/rviz/panda_fzi_motion.rviz" output="screen"/>
+  </group>
+</launch>

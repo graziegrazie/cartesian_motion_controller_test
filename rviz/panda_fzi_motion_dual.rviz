@@ -36,6 +36,11 @@ Visualization Manager:
       Shape: Axes
       Axes Length: 0.12
       Axes Radius: 0.009
+    - Class: rviz/MarkerArray
+      Name: Optimized CSV trajectory
+      Enabled: true
+      Marker Topic: /dual_display/optimized_trajectory
+      Queue Size: 10
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
