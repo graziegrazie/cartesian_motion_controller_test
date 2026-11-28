@@ -1,0 +1,38 @@
+# Existing single-arm Panda configuration; override with a site-specific copy if needed.
+joint_names: [panda_joint1, panda_joint2, panda_joint3, panda_joint4, panda_joint5, panda_joint6, panda_joint7]
+joint_lower: [-2.8973, -1.7628, -2.8973, -3.0718, -2.8973, -0.0175, -2.8973]
+joint_upper: [2.8973, 1.7628, 2.8973, -0.0698, 2.8973, 3.7525, 2.8973]
+joint_margin: 0.15 # rad, intersect with actual robot_description limits at runtime
+joint_controller: position_joint_trajectory_controller
+motion_controller: my_cartesian_motion_controller
+handle_controller: my_motion_control_handle
+controller_manager: /controller_manager
+controller_namespace: /
+robot_description_param: /robot_description
+base_frame: panda_link0
+ee_frame: panda_link8
+target_topic: /my_cartesian_motion_controller/target_frame
+source_world_frame: world
+source_base_frame: panda_1_link0
+# Conservative trial settings, NOT validated hardware safety limits.
+max_joint_acceleration: 0.10 # rad/s^2; quintic nominal peak
+max_actual_joint_speed: 0.20 # rad/s; software monitoring only
+initial_joint_tolerance: 0.02 # rad
+settle_joint_velocity: 0.02 # rad/s
+settle_duration: 0.5 # s
+settle_timeout: 15.0 # s
+state_timeout: 0.3 # s
+publish_rate: 50.0 # Hz nominal, not hard real-time
+path_speed: 0.01 # m/s peak target speed
+approach_speed: 0.005 # m/s peak target speed
+angular_speed: 0.10 # rad/s peak target angular speed
+max_approach_distance: 0.10 # m; do not bypass without validated approach
+max_approach_angle: 0.35 # rad
+tracking_position_limit: 0.025 # m
+tracking_angle_limit: 0.15 # rad
+settle_position_tolerance: 0.005 # m
+settle_angle_tolerance: 0.05 # rad
+max_csv_step: 0.10 # m, adjacent rows
+max_csv_angle_step: 0.35 # rad
+min_reference_joint_margin: 0.10 # rad; original simulated IK only
+max_reference_joint_step: 0.35 # rad; original simulated IK only

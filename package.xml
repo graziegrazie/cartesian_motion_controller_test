@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="2">
   <name>panda_fzi_motion</name>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
   <description>Real Panda Cartesian motion controller setup (ROS Noetic, FZI ros1).</description>
   <maintainer email="maintainer@example.invalid">Local experiment maintainer</maintainer>
   <license>UNLICENSED</license>
@@ -11,5 +11,17 @@
   <exec_depend>cartesian_motion_controller</exec_depend>
   <exec_depend>cartesian_controller_handles</exec_depend>
   <exec_depend>rviz</exec_depend>
+  <exec_depend>joint_trajectory_controller</exec_depend>
+  <exec_depend>rospy</exec_depend>
+  <exec_depend>actionlib</exec_depend>
+  <exec_depend>actionlib_msgs</exec_depend>
+  <exec_depend>rosgraph</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
+  <exec_depend>control_msgs</exec_depend>
+  <exec_depend>controller_manager_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
   <export/>
 </package>

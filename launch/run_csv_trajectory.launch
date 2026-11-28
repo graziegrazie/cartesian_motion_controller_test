@@ -1,0 +1,37 @@
+<launch>
+  <!-- Add-on for existing panda_fzi_motion bringup; no duplicate hardware node. -->
+  <arg name="config" default="$(find panda_fzi_motion)/config/fzi_csv_trajectory.yaml"/>
+  <arg name="csv_path"/>
+  <arg name="source_urdf"/>
+  <!-- Same pose parameter/remap contract as move_to_start(7).launch. -->
+  <arg name="start_pose_file" default="$(find panda_fzi_motion)/config/relaxed_start_pose.yaml"/>
+  <arg name="max_dq" default="0.05"/>
+  <arg name="joint_action" default="/position_joint_trajectory_controller/follow_joint_trajectory"/>
+  <arg name="joint_states" default="/franka_state_controller/joint_states"/>
+  <arg name="execute" default="false"/>
+  <arg name="confirm_workspace" default="false"/>
+  <arg name="confirm_frames" default="false"/>
+  <arg name="move_to_initial" default="true"/>
+  <arg name="world_z_offset" default="0.05"/>
+  <arg name="preview_output" default=""/>
+  <arg name="approach_csv" default=""/>
+  <arg name="approach_world_z_offset" default="0.0"/>
+  <node pkg="panda_fzi_motion" type="fzi_csv_trajectory.py" name="fzi_csv_trajectory" output="screen" required="false">
+    <rosparam command="load" file="$(arg config)"/>
+    <rosparam command="load" file="$(arg start_pose_file)" subst_value="true"/>
+    <remap from="~follow_joint_trajectory" to="$(arg joint_action)"/>
+    <remap from="~joint_states" to="$(arg joint_states)"/>
+    <param name="max_dq" value="$(arg max_dq)" type="double"/>
+    <param name="mode" value="csv"/>
+    <param name="csv_path" value="$(arg csv_path)" type="str"/>
+    <param name="source_urdf" value="$(arg source_urdf)" type="str"/>
+    <param name="execute" value="$(arg execute)" type="bool"/>
+    <param name="confirm_workspace" value="$(arg confirm_workspace)" type="bool"/>
+    <param name="confirm_frames" value="$(arg confirm_frames)" type="bool"/>
+    <param name="move_to_initial" value="$(arg move_to_initial)" type="bool"/>
+    <param name="world_z_offset" value="$(arg world_z_offset)" type="double"/>
+    <param name="preview_output" value="$(arg preview_output)" type="str"/>
+    <param name="approach_csv" value="$(arg approach_csv)" type="str"/>
+    <param name="approach_world_z_offset" value="$(arg approach_world_z_offset)" type="double"/>
+  </node>
+</launch>

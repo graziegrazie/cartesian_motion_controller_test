@@ -5,6 +5,8 @@
   <arg name="load_gripper" default="false"/>
   <arg name="bringup_franka" default="true"/>
   <arg name="rviz" default="true"/>
+  <!-- External bringup may already own FJT. Opt in only if it is not loaded. -->
+  <arg name="load_joint_controller" default="$(arg bringup_franka)"/>
 
   <!-- Do not inherit Gazebo's simulated clock when testing real hardware. -->
   <param name="/use_sim_time" value="false"/>
@@ -25,6 +27,14 @@
   <node name="panda_fzi_controller_spawner"
         pkg="controller_manager" type="spawner"
         args="--stopped my_cartesian_motion_controller my_motion_control_handle"
+        output="screen"/>
+
+  <!-- franka_control supplies the standard position_joint_trajectory_controller
+       parameters via its default_controllers.yaml. Keep the spawner in this
+       persistent bringup, NOT in the short-lived trajectory launch. -->
+  <node if="$(arg load_joint_controller)" name="panda_fzi_joint_spawner"
+        pkg="controller_manager" type="spawner"
+        args="--stopped position_joint_trajectory_controller"
         output="screen"/>
 
   <node if="$(arg rviz)" name="panda_fzi_rviz"
