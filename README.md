@@ -1,6 +1,6 @@
 # cartesian_motion_controller_test（ROSパッケージ名: panda_fzi_motion）
 
-添付の `cartesian_motion_controller_test.zip` をベースに、CSV軌道再生用アドオン v2 の機能を統合した完全な catkin パッケージ。ROS1 Noetic / Franka Panda / FZI ROS1 / franka_ros 0.8.x を想定。フォルダ名と ROS パッケージ名は元のまま。`roslaunch` には `panda_fzi_motion` を指定する。旧アドオンを別パッケージとして配置する必要はない。既存の `panda_cartesian_motion.yaml`、RViz、archive の設定は変更していない。FZI本体・franka_ros・実際の最適化CSV/URDFは含まない。
+添付の `cartesian_motion_controller_test.zip` をベースに、CSV軌道再生用アドオン v2 の機能を統合した完全な catkin パッケージ。ROS1 Noetic / Franka Panda / FZI ROS1 / franka_ros 0.8.x を想定。フォルダ名と ROS パッケージ名は元のまま。`roslaunch` には `panda_fzi_motion` を指定する。旧アドオンを別パッケージとして配置する必要はない。既存の `panda_cartesian_motion.yaml`、単腕・双腕のRViz、実機制御と表示ブリッジのPythonを維持し、設定・launch・テストを整理した。FZI本体・franka_ros・実際の最適化CSV/URDFは含まない。
 
 **実機安全上の前提:** 本コードは衝突回避・力制御・安全認証された停止機構を持たない。Franka の許可する設置姿勢、ペイロード、エンドエフェクタ、ケーブル、周囲のクリアランスを確認し、まず同一モデルのシミュレーションで実行すること。既知の横向き設置がメーカーの許容範囲外の場合、実機で実行しない。物理的停止手段を準備し、人を作業域から離す。実機の制御・追従・停止は未試験。
 
@@ -8,34 +8,33 @@
 
 ```
 cartesian_motion_controller_test/
-├── archive/
-│   ├── panda_controllers_variant_a.yaml
-│   └── panda_controllers_variant_b.yaml
 ├── CMakeLists.txt
+├── package.xml
+├── README.md
 ├── config/
 │   ├── panda_cartesian_motion.yaml
-│   ├── fzi_csv_trajectory.yaml
-│   └── relaxed_start_pose.yaml
+│   └── fzi_csv_trajectory.yaml
 ├── launch/
 │   ├── panda_fzi_motion.launch
-│   ├── move_to_relaxed_start.launch
 │   └── run_csv_trajectory.launch
-├── package.xml
-├── PROVENANCE.md
-├── README.md
-├── rviz/panda_fzi_motion.rviz
-├── scripts/fzi_csv_trajectory.py
-└── tests/test_csv_trajectory.py
+├── rviz/
+│   ├── panda_fzi_motion.rviz
+│   └── panda_fzi_motion_dual.rviz
+├── scripts/
+│   ├── fzi_csv_trajectory.py
+│   └── dual_display_joint_state_bridge.py
+└── tests/
+    └── test_offline.py
 ```
 
-- `panda_fzi_motion.launch`: 元の実機bringup。FZI 2種および初期姿勢用FJTのロード（停止状態）。この端末を維持する。
-- `panda_cartesian_motion.yaml`: 元のFZI設定。ゲイン・solver設定は変更なし。archiveは比較用でロードしない。
-- `move_to_relaxed_start.launch`: 初期姿勢への移動のみ。FJT controller は running のまま終了。
-- `run_csv_trajectory.launch`: CSV検証 → 初期姿勢（省略可能）→ STRICT切替 → 低速進入 → 連続再生 → 終点保持。
-- `fzi_csv_trajectory.py`: 両操作の共通ノード。CSV読み込み、固定URDF変換、FJT、切替、PoseStamped、監視。
-- `relaxed_start_pose.yaml`: 添付 `move_to_start(7).launch` の `joint_pose` 形式に合わせた緩和初期姿勢。
-- `fzi_csv_trajectory.yaml`: 関節名・限界・許容誤差・ROS名。FZIゲインとは別の再生ノード用設定。
-- `tests`: ROSなしの単体テスト（controller startのモックテストを含む）。
+- `panda_fzi_motion.launch`: 長寿命のbringup。FZI・FJTを停止状態でロードし、既定でDual Arm RVizを起動。表示用パラメータもこのlaunch内に集約。
+- `run_csv_trajectory.launch`: `mode:=initial` は初期姿勢のみ、`mode:=csv`（既定）はCSVプレビューまたは再生。どちらも `execute:=false` が既定。
+- `panda_cartesian_motion.yaml`: 元のFZIプラグイン設定。グローバルなcontroller名でロード。ゲイン・solverは変更なし。
+- `fzi_csv_trajectory.yaml`: 操作ノードのprivate parameter。初期姿勢 `joint_pose`、関節限界・再生速度・監視値等を一元管理。外部の `joint_pose` YAMLで上書きする場合は `start_pose_file:=/path/to/pose.yaml` を指定。
+- `scripts/`: 実機へ指令を出す操作ノードと、表示用topicしかpublishしない読み取り専用ブリッジは別プロセスとして維持。
+- `rviz/`: 双腕表示専用と単腕Interactive Marker操作用の設定を維持。
+- `tests/test_offline.py`: 以前の2つのテストファイルを統合。全20件を維持。
+- 旧 `archive/` の2設定は未使用のため配布対象外。元の `cartesian_motion_controller_test_dual.zip` に原本を残す。出典は本README末尾に統合。
 
 ## 2. 配置とビルド
 
@@ -45,7 +44,7 @@ cartesian_motion_controller_test/
 cd ~/work/panda_dual_prin3/ros_ws/src/tests
 # 既存版がある場合だけ実行。バックアップ先が存在しないことを確認。
 mv cartesian_motion_controller_test ~/cartesian_motion_controller_test_backup
-unzip ~/Downloads/cartesian_motion_controller_test_integrated.zip
+unzip ~/Downloads/cartesian_motion_controller_test_compact.zip
 cd ~/work/panda_dual_prin3/ros_ws
 source /opt/ros/noetic/setup.bash
 catkin_make  # catkin build を使っている場合はそちらを使用。混用しない。
@@ -59,7 +58,7 @@ rospack find panda_fzi_motion
 
 ```bash
 sudo apt install python3-numpy ros-noetic-tf2-ros ros-noetic-controller-manager-msgs ros-noetic-control-msgs
-source ~/watanabe_ws/devel/setup.bash
+source ~/work/panda_dual_prin3/ros_ws/devel/setup.bash
 rospack find panda_fzi_motion
 ```
 
@@ -94,21 +93,58 @@ rosrun tf tf_echo panda_link0 panda_link8
 | `my_cartesian_motion_controller` | stopped | stopped | running |
 | `my_motion_control_handle` | stopped | stopped | stopped |
 
-FJTは `franka_control` の標準設定（通常 `config/default_controllers.yaml`）を使用し、このパッケージでは再定義しない。`rosparam get /position_joint_trajectory_controller/type` が `position_controllers/JointTrajectoryController` であり、jointsがpanda_joint1〜7であることを確認する。`load_joint_controller` は通常のbringupではtrue、`bringup_franka:=false` の場合は既定false。外部bringupでFJTが未ロードの場合に限り `load_joint_controller:=true` とする（標準FJTパラメータのロード済みを確認）。FZI側も既にロード済みなら二重にspawnerを起動しない。
+FJTは `panda_dual_arm/launch/franka_control.launch` が読み込む既存設定を使用し、このパッケージでは再定義しない。`rosparam get /position_joint_trajectory_controller/type` が `position_controllers/JointTrajectoryController` であり、jointsがpanda_joint1〜7であることを確認する。`load_joint_controller` は通常のbringupではtrue、`bringup_franka:=false` の場合は既定false。外部bringupでFJTが未ロードの場合に限り `load_joint_controller:=true` とする（標準FJTパラメータのロード済みを確認）。FZI側も既にロード済みなら二重にspawnerを起動しない。
 
 初期姿勢ノードは、FJTが停止状態の場合は他の関節指令controllerが動作していないことを確認し、STRICTでFJTのみ開始する。未知のcontrollerや動作中のFZIを自動停止しない。すでにFJTがrunningならそのまま利用する。`move_to_initial:=false` ではFJTがrunningでなければ拒否する。すべてのspawnerは長寿命のbringup側にあり、操作launch終了後も維持する。RViz handleや別のtarget_frame publisherを動かさない。コントローラ名・TF・topicは元の単腕設定と一致させる。
 
-RVizによる手動操作（従来の機能）では Fixed Frame `panda_link0`、Interactive MarkerのUpdate Topic `/my_motion_control_handle/update` を使う。CSV動作と併用しない。FJTやCSVノードが動作中の状態からの手動切替は停止・静止を確認し、明示的に行う。
+RVizによる手動操作（従来の機能）では `dual_display:=false` で起動し、Fixed Frame `panda_link0`、Interactive MarkerのUpdate Topic `/my_motion_control_handle/update` を使う。CSV動作と併用しない。FJTやCSVノードが動作中の状態からの手動切替は停止・静止を確認し、明示的に行う。
+
+### 3.1 Panda Dual Arm モデルの表示（既定）
+
+`panda_fzi_motion.launch` の実機bringupを、添付 `move_to_start(7).launch` と同じ `panda_dual_arm/launch/franka_control.launch` に変更した。実機の `arm_id=panda`、controller名、関節名、ベース・手先フレーム、目標topicは従来のまま。実機1台にのみ接続する。両腕実機制御やGazebo起動ではない。
+
+デフォルトのRVizは `panda_dual_arm/urdf/robots/dual_panda_stiffness.urdf.xacro` を `arm_id_1:=panda_1 arm_id_2:=panda_2 gazebo:=false` で展開したモデルを使用する。過去のモデル名・引数に基づくため、現地で確認すること。
+
+```bash
+rospack find panda_dual_arm
+ls "$(rospack find panda_dual_arm)/urdf/robots/dual_panda_stiffness.urdf.xacro"
+roslaunch panda_fzi_motion panda_fzi_motion.launch robot_ip:=172.16.0.2
+```
+
+別ファイルにある場合は `dual_xacro:=/absolute/path/to/dual_panda_stiffness.urdf.xacro` を追加する。このxacroは上記引数に対応し、`world` と `panda_1_link0` および `panda_1_joint1..7`, `panda_2_joint1..7` を含むこと。
+
+| 用途 | ROS interface |
+|---|---|
+| 制御用URDF | `/robot_description` |
+| 表示専用dual URDF | `/dual_display/robot_description` |
+| 実測関節角度 | `/franka_state_controller/joint_states` |
+| dual用関節角度 | `/dual_display/joint_states` |
+| 表示専用TF | `/dual_display/tf`, `/dual_display/tf_static` |
+| 表示専用目標姿勢 | `/dual_display/target_frame` |
+
+Panda 1は実測値 `panda_joint1..7` を `panda_1_joint1..7` に対応付ける。Panda 2は `launch/panda_fzi_motion.launch` の `dual_display/joint_state_bridge` 内の `panda2_positions` の固定姿勢であり、実測値ではない。未計測の手の関節も表示用の仮値。dual TFは実機TFと別topicに隔離し、制御用URDFを上書きしない。目標姿勢は同じローカル基準軸を仮定して表示するだけで、実機への指令は元のtopicのみ。dual RVizではInteractive Markerによる指令を無効にしている。従来の手動操作には `dual_display:=false` を指定する。RViz不要なら `rviz:=false`。
+
+```bash
+rosparam get /dual_display/robot_description >/tmp/panda_dual_display.urdf
+rostopic echo -n 1 /dual_display/joint_states
+rosparam get /my_cartesian_motion_controller/robot_base_link
+```
+
+CSV実行時の `source_urdf` は従来通り最適化時に使用したURDFであり、表示用xacroに置き換えない。今回の表示変更は物理的な設置条件・衝突・座標整合性を保証しない。メーカーが許容する設置条件で検証すること。現地の `panda_dual_arm` 本体は未添付のため、include引数、FJT設定、xacro展開、ROS上の表示は未検証。
 
 ## 4. 初期姿勢のみ動かす場合
 
-添付 `move_to_start(7).launch` から、`joint_pose` のrosparam読み込み、`~follow_joint_trajectory` と `~joint_states` のremap、`max_dq=0.05` を継承した。過去ログで元のJ1は -2.896 rad と限界に近かったため、元の `start_pose.yaml` を直接使用せず、J1を+0.300 rad修正した `config/relaxed_start_pose.yaml` を使用する。元のYAMLは変更しない。
+旧 `move_to_relaxed_start.launch` は廃止。代わりに `run_csv_trajectory.launch mode:=initial` を使う。CSVとURDFの指定は不要。
 
-添付の `move_to_start.py` 自体は今回添付されていないため、前版の監視付きFJT処理を共通ノードとして残す。添付にある `franka_control.launch` のincludeとcontroller spawnerはここでは再起動しない。独立した既存bringup側で維持する。追加launchの `required=false` と、ノード内でcontrollerをstop/unloadしない設計により、移動完了でbringupを巻き込まない。spawnerが終了するとcontrollerを停止・unloadする構成があり得るため、bringup端末は終了しない。
+添付 `move_to_start(7).launch` から、`joint_pose` のrosparam読み込み、`~follow_joint_trajectory` と `~joint_states` のremap、`max_dq=0.05` を継承した。過去ログで元のJ1は -2.896 rad と限界に近かったため、元の `start_pose.yaml` を直接使用せず、J1を+0.300 rad修正した `config/fzi_csv_trajectory.yaml` 内の `joint_pose` を使用する。元のYAMLは変更しない。
+
+添付の `move_to_start.py` 自体は今回添付されていないため、前版の監視付きFJT処理を共通ノードとして残す。添付にある `panda_dual_arm/launch/franka_control.launch` のincludeとcontroller spawnerはここでは再起動しない。独立した既存bringup側で維持する。追加launchの `required=false` と、ノード内でcontrollerをstop/unloadしない設計により、移動完了でbringupを巻き込まない。spawnerが終了するとcontrollerを停止・unloadする構成があり得るため、bringup端末は終了しない。
 
 | launch引数 | 既定値 |
 |---|---|
-| `start_pose_file` | `$(find panda_fzi_motion)/config/relaxed_start_pose.yaml` |
+| `mode` | `initial` を指定（launchの既定は `csv`） |
+| `config` | `$(find panda_fzi_motion)/config/fzi_csv_trajectory.yaml` |
+| `start_pose_file` | 空（既定の `joint_pose` を利用。任意の外部YAMLで上書き可能） |
 | `max_dq` | `0.05`（rad/s、これより大きな指定は拒否） |
 | `joint_action` | `/position_joint_trajectory_controller/follow_joint_trajectory` |
 | `joint_states` | `/franka_state_controller/joint_states` |
@@ -129,10 +165,10 @@ RVizによる手動操作（従来の機能）では Fixed Frame `panda_link0`�
 
 ```bash
 # 設定確認のみ：一切制御しない
-roslaunch panda_fzi_motion move_to_relaxed_start.launch
+roslaunch panda_fzi_motion run_csv_trajectory.launch mode:=initial
 
 # 同一モデルのシミュレーションで、経路・周囲安全を確認後に実行
-roslaunch panda_fzi_motion move_to_relaxed_start.launch \
+roslaunch panda_fzi_motion run_csv_trajectory.launch mode:=initial \
   execute:=true confirm_workspace:=true
 ```
 
@@ -243,11 +279,11 @@ rosservice call /controller_manager/list_controllers
 
 ```bash
 cd ~/work/panda_dual_prin3/ros_ws/src/tests/cartesian_motion_controller_test
-python3 tests/test_csv_trajectory.py
-python3 -m py_compile scripts/fzi_csv_trajectory.py
+python3 tests/test_offline.py
+python3 -m py_compile scripts/*.py
 ```
 
-作成環境ではPython構文、launch XML、YAML、16件のオフラインテスト（joint_pose辞書の順序・欠落・非有限値の確認、仮想CSVでの座標変換、Zオフセット、quaternion符号、時間則、異常値拒否、preview、FJT開始のモックテスト5件）を確認した。ROS Noetic上のcatkinビルド、サービス・Action通信、実機、実際の最適化CSV/URDFとの組み合わせは未検証。元のCSVが別形式なら明示的な列変換が必要。
+整理版ではPython構文、launch XML、YAML、20件のオフラインテスト（joint_pose辞書の順序・欠落・非有限値の確認、仮想CSVでの座標変換、Zオフセット、quaternion符号、時間則、異常値拒否、preview、FJT開始のモックテスト5件、双腕表示4件）を確認した。ROS Noetic上のcatkinビルド、サービス・Action通信、実機、実際の最適化CSV/URDFとの組み合わせは未検証。元のCSVが別形式なら明示的な列変換が必要。
 
 - FZIは目標Poseを受け取って独自に関節指令を計算するため、最適化CSVの q_1..q_7、可操作度、condition6 の再現を保証しない。実際の関節余裕、特異点、追従、力を別途評価する。
 - 接触面に対する力制御なし。面への押付け実験には別途接触力監視・適切な制御器と安全な設置が必要。
@@ -257,3 +293,41 @@ python3 -m py_compile scripts/fzi_csv_trajectory.py
 
 FZI ROS1実装参照:
 https://github.com/fzi-forschungszentrum-informatik/cartesian_controllers/blob/ros1/cartesian_motion_controller/include/cartesian_motion_controller/cartesian_motion_controller.hpp
+
+
+## 9. 出典・変更履歴
+
+### Provenance / 復元の出典
+
+- 2026-11-03頃に使用・作成された `panda_fzi_motion` 一式から、閲覧可能な保存済みファイル本文を基に再構成。
+- 原文本文を保持: `launch/panda_fzi_motion.launch` (`panda_fzi_motion.launch`)
+- 原文本文を保持: `config/panda_cartesian_motion.yaml` (`panda_cartesian_motion.yaml`)
+- 原文本文を保持: `rviz/panda_fzi_motion.rviz` (`panda_fzi_motion.rviz`)
+- 原文本文を保持: `archive/panda_controllers_variant_a.yaml` (原題: `panda_controllers(1).yaml`)
+- 原文本文を保持: `archive/panda_controllers_variant_b.yaml` (原題: `panda_controllers.yaml`)
+- 新規作成: `package.xml`, `CMakeLists.txt`, `README.md`, `PROVENANCE.md`
+
+注: 以前の`panda_fzi_motion.zip`アーカイブのバイト単位の復元ではありません。保存されたテキストからファイル構成を復元したものです。ゲイン等の実機使用時の最終版を断定するものではありません。
+
+### 2026-11-28 統合版
+
+- ベース: 今回添付された `cartesian_motion_controller_test.zip`。ディレクトリ名およびROSパッケージ名 `panda_fzi_motion` を維持。
+- 原本のまま: `config/panda_cartesian_motion.yaml`, `rviz/panda_fzi_motion.rviz`, `archive/` 内の2ファイル。
+- 更新: `launch/panda_fzi_motion.launch` に停止状態でFJTをロードするspawner、`CMakeLists.txt` にPythonインストール、`package.xml` に依存・version、`README.md` に統合手順。
+- 前回の `panda_fzi_motion_csv_addon_v2.zip` から6ファイルを統合。PythonのFJT開始手順を既存bringupに整合させ、未使用arm_id引数を削除。
+- FJT設定はインストール済みfranka_controlの標準設定を再利用する。参考: https://github.com/frankarobotics/franka_ros/issues/286 （標準launchと設定の掲載例。実機のインストール済みバージョンは未確認）。
+- 実CSV・元のmove_to_start.pyは未添付のため、前回の実装・設定を継承。実機試験は未実施。
+
+### 2026-11-28 dual display版
+
+- `panda_dual_arm/launch/franka_control.launch` を添付 move_to_start(7).launch に従ってinclude。arm_id=panda を維持。
+- 過去の dual_panda_stiffness.urdf.xacro のパス・引数・表示専用Panda2方式を参照し、別URDF・別TF・実測関節変換のRViz構成を追加。現物xacroとROS環境は未検証。
+- 既存の制御設定・軌道スクリプト・単腕RViz設定は変更なし。
+
+### ファイル整理版
+
+- 元の dual ZIP を基準とし、実行Python2本、FZI設定、RViz2本をバイト単位で維持。
+- 初期姿勢YAMLを軌道ノード設定へ、初期姿勢launchをCSV launchへ統合。dual表示launch・YAMLをbringupへ移設。
+- 旧初期姿勢launch名は廃止。`run_csv_trajectory.launch mode:=initial` に置き換える。単独dual表示launchも廃止。
+- 元ZIP内の未使用の旧ゲイン設定2本は配布対象から除外（元ZIPを保存すること）。PROVENANCEの記載は上記に保持。
+- 実機・ROS環境での検証は未実施。設定値と制御ロジックは変更していない。

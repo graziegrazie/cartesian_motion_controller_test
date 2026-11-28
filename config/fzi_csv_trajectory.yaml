@@ -36,3 +36,15 @@ max_csv_step: 0.10 # m, adjacent rows
 max_csv_angle_step: 0.35 # rad
 min_reference_joint_margin: 0.10 # rad; original simulated IK only
 max_reference_joint_step: 0.35 # rad; original simulated IK only
+
+# Initial pose (joint_pose format inherited from move_to_start.launch).
+# Same joint_pose mapping format as panda_dual_arm/config/start_pose.yaml.
+# J1 is moved +0.300 rad from the historical -2.896 rad value.
+joint_pose:
+  panda_joint1: -2.596
+  panda_joint2: 1.353
+  panda_joint3: 2.031
+  panda_joint4: -2.414
+  panda_joint5: 0.204
+  panda_joint6: 2.720
+  panda_joint7: 1.084

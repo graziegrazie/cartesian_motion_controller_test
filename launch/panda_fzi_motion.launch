@@ -1,10 +1,13 @@
 <?xml version="1.0"?>
 <launch>
-  <!-- ROS Noetic / franka_ros 0.8.x, one REAL Panda only. No Gazebo. -->
+  <!-- One real Panda; dual-arm RViz is display-only. No Gazebo. -->
   <arg name="robot_ip" default="172.16.0.2"/>
   <arg name="load_gripper" default="false"/>
   <arg name="bringup_franka" default="true"/>
   <arg name="rviz" default="true"/>
+  <arg name="dual_display" default="true"/>
+  <arg name="dual_xacro" default="$(find panda_dual_arm)/urdf/robots/dual_panda_stiffness.urdf.xacro"/>
+  <arg name="joint_states" default="/franka_state_controller/joint_states"/>
   <!-- External bringup may already own FJT. Opt in only if it is not loaded. -->
   <arg name="load_joint_controller" default="$(arg bringup_franka)"/>
 
@@ -12,10 +15,11 @@
   <param name="/use_sim_time" value="false"/>
 
   <!-- Creates robot_description, TF, franka_control/FrankaHW, and the
-       franka_state_controller using the installed franka_ros package. -->
+       franka_state_controller using the existing panda_dual_arm bringup. -->
   <include if="$(arg bringup_franka)"
-           file="$(find franka_control)/launch/franka_control.launch">
+           file="$(find panda_dual_arm)/launch/franka_control.launch">
     <arg name="robot_ip" value="$(arg robot_ip)"/>
+    <arg name="arm_id" value="panda"/>
     <arg name="load_gripper" value="$(arg load_gripper)"/>
   </include>
 
@@ -37,7 +41,33 @@
         args="--stopped position_joint_trajectory_controller"
         output="screen"/>
 
-  <node if="$(arg rviz)" name="panda_fzi_rviz"
+  <group if="$(arg rviz)">
+    <group if="$(arg dual_display)" ns="dual_display">
+      <param name="robot_description" command="$(find xacro)/xacro '$(arg dual_xacro)' arm_id_1:=panda_1 arm_id_2:=panda_2 gazebo:=false"/>
+      <node pkg="panda_fzi_motion" type="dual_display_joint_state_bridge.py" name="joint_state_bridge" output="screen">
+        <rosparam>
+          # Panda 2 is display-only. Values are not measurements or commands.
+          panda2_positions: [2.896, 1.353, -2.031, -2.414, -0.204, 2.720, 0.475]
+          real_arm_id: panda
+          real_base_frame: panda_link0
+          visual_base_frame: panda_1_link0
+        </rosparam>
+        <remap from="~real_joint_states" to="$(arg joint_states)"/>
+        <remap from="~real_target" to="/my_cartesian_motion_controller/target_frame"/>
+      </node>
+      <node pkg="robot_state_publisher" type="robot_state_publisher" name="robot_state_publisher" output="screen">
+        <remap from="joint_states" to="/dual_display/joint_states"/>
+        <remap from="/tf" to="/dual_display/tf"/>
+        <remap from="/tf_static" to="/dual_display/tf_static"/>
+      </node>
+      <node pkg="rviz" type="rviz" name="rviz" args="-d $(find panda_fzi_motion)/rviz/panda_fzi_motion_dual.rviz" output="screen">
+        <remap from="/tf" to="/dual_display/tf"/>
+        <remap from="/tf_static" to="/dual_display/tf_static"/>
+      </node>
+    </group>
+  </group>
+
+  <node if="$(eval arg('rviz') and not arg('dual_display'))" name="panda_fzi_rviz"
         pkg="rviz" type="rviz"
         args="-d $(find panda_fzi_motion)/rviz/panda_fzi_motion.rviz"
         output="screen"/>

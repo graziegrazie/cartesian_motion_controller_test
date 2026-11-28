@@ -129,4 +129,40 @@ class TestJointStart(unittest.TestCase):
         with self.assertRaises(m.GuardError): self.r.prepare_joint_controller()
         self.r.switch_srv.assert_not_called()
 
-if __name__=='__main__': unittest.main()
+
+# Read-only dual display tests
+p = Path(__file__).resolve().parents[1] / 'scripts' / 'dual_display_joint_state_bridge.py'
+spec = importlib.util.spec_from_file_location('bridge', p)
+bridge = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bridge)
+
+
+def model():
+    return '<robot name="dual">' + ''.join(
+        '<joint name="panda_%d_joint%d" type="revolute"><limit lower="-3" upper="3"/></joint>' % (a, i)
+        for a in (1, 2) for i in range(1, 8)) + '</robot>'
+
+
+class TestBridge(unittest.TestCase):
+    def test_merge(self):
+        defaults = bridge.display_positions(model(), [0.5]*7)
+        result = bridge.merge_positions(defaults, ['panda_joint%d'%i for i in range(1, 8)], [0.2]*7)
+        self.assertEqual(result['panda_1_joint1'], 0.2)
+        self.assertEqual(result['panda_2_joint1'], 0.5)
+        self.assertEqual(defaults['panda_1_joint1'], 0)
+
+    def test_missing_state(self):
+        with self.assertRaises(ValueError):
+            bridge.merge_positions(bridge.display_positions(model(), [0]*7), ['panda_joint1'], [0])
+
+    def test_missing_model_joints(self):
+        with self.assertRaises(ValueError):
+            bridge.display_positions('<robot name="bad"/>', [0]*7)
+
+    def test_invalid_value(self):
+        with self.assertRaises(ValueError):
+            bridge.merge_positions(bridge.display_positions(model(), [0]*7), ['panda_joint%d'%i for i in range(1, 8)], [float('nan')]*7)
+
+
+if __name__ == "__main__":
+    unittest.main()
